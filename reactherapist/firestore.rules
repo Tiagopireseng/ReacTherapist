@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The therapist account: create a document at admins/{uid} in the Firebase console.
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Public site content
+    match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /events/{id}   { allow read: if true; allow write: if isAdmin(); }
+    // Anonymous occupancy only (start + duration, no patient data)
+    match /busy/{id}     { allow read: if true; allow write: if isAdmin(); }
+
+    // Visitors may only CREATE a well-formed request; only the therapist reads them.
+    match /requests/{id} {
+      allow create: if request.resource.data.status == 'novo'
+        && request.resource.data.kind in ['consulta', 'evento']
+        && request.resource.data.name is string && request.resource.data.name.size() < 120
+        && request.resource.data.phone is string && request.resource.data.phone.size() < 40
+        && (!('message' in request.resource.data) || request.resource.data.message.size() < 2000)
+        && request.resource.data.keys().hasOnly(['id', 'kind', 'eventId', 'name', 'phone', 'email', 'start', 'modality', 'message', 'status', 'createdAt']);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Clinical and financial data: therapist only
+    match /patients/{id}     { allow read, write: if isAdmin(); }
+    match /appointments/{id} { allow read, write: if isAdmin(); }
+    match /notes/{id}        { allow read, write: if isAdmin(); }
+    match /payments/{id}     { allow read, write: if isAdmin(); }
+    match /expenses/{id}     { allow read, write: if isAdmin(); }
+  }
+}
