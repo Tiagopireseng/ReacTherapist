@@ -52,7 +52,7 @@ export default function Dashboard() {
         ].map((c, i) => <motion.div key={i} custom={i} variants={fadeUp} initial="hidden" animate="show">{c}</motion.div>)}
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <Card className="xl:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-white">Hoje</h2>
@@ -72,7 +72,7 @@ export default function Dashboard() {
                     <div className="flex items-center gap-2">
                       <StatusBadge a={a} />
                       {!a.paid && <Button size="sm" variant="soft" onClick={() => setReceiving(a)}>Receber</Button>}
-                      {a.patientId && <Link to={`/app/pacientes/${a.patientId}?nova=${a.id}`}><Button size="sm" variant="ghost" aria-label="Escrever evolução"><FileText size={15} /></Button></Link>}
+                      {a.patientId && <Link to={`/app/pacientes/${a.patientId}?nova=${a.id}`}><Button size="icon" variant="ghost" aria-label="Escrever evolução"><FileText size={16} /></Button></Link>}
                     </div>
                   </div>
                 </div>

@@ -24,7 +24,7 @@ export async function saveRecurring(a: Omit<Appointment, 'id'>, weeks: number) {
   }
 }
 
-export async function registerPayment(a: Appointment, method: PaymentMethod) {
+export async function registerPayment(a: Appointment, method: PaymentMethod): Promise<Payment> {
   const payment: Payment = {
     id: uid(),
     appointmentId: a.id,
@@ -36,11 +36,20 @@ export async function registerPayment(a: Appointment, method: PaymentMethod) {
   };
   await db.put('payments', payment);
   await saveAppointment({ ...a, paid: true });
+  return payment;
 }
 
-export async function undoPayment(a: Appointment, payments: Payment[]) {
-  for (const p of payments.filter((p) => p.appointmentId === a.id)) await db.remove('payments', p.id);
+/** Mark an appointment unpaid; returns the payments removed (to allow restoring them). */
+export async function undoPayment(a: Appointment, payments: Payment[]): Promise<Payment[]> {
+  const removed = payments.filter((p) => p.appointmentId === a.id);
+  for (const p of removed) await db.remove('payments', p.id);
   await saveAppointment({ ...a, paid: false });
+  return removed;
+}
+
+export async function restorePayments(a: Appointment, removed: Payment[]) {
+  for (const p of removed) await db.put('payments', p);
+  await saveAppointment({ ...a, paid: true });
 }
 
 export async function submitRequest(r: Omit<BookingRequest, 'id' | 'status' | 'createdAt'>) {

@@ -8,7 +8,8 @@ import { addDays, fmtDateTime, fmtTime, money, parseLocal, startOfWeek, ymd } fr
 import { saveAppointment } from '../../lib/ops';
 import { useSettings } from '../../lib/settings';
 import type { Appointment, AppointmentStatus } from '../../lib/types';
-import { AppointmentModal, ReceiveModal, StatusBadge } from './shared';
+import { AppointmentModal, ReceiveModal, StatusBadge, statusLabel } from './shared';
+import { useFeedback } from '../../components/feedback';
 
 const HOUR_PX = 64;
 const blockStyle: Record<AppointmentStatus, string> = {
@@ -29,6 +30,7 @@ export default function Agenda() {
   const [editing, setEditing] = useState<Partial<Appointment> | null>(null);
   const [selected, setSelected] = useState<Appointment | null>(null);
   const [receiving, setReceiving] = useState<Appointment | null>(null);
+  const { toast } = useFeedback();
 
   const showWeekend = s.workDays.includes(6) || s.workDays.includes(0);
   const days = Array.from({ length: showWeekend ? 7 : 5 }, (_, i) => addDays(anchor, i));
@@ -45,6 +47,7 @@ export default function Agenda() {
   const quick = async (a: Appointment, status: AppointmentStatus) => {
     await saveAppointment({ ...a, status });
     setSelected({ ...a, status });
+    toast({ message: `${a.patientName.split(' ')[0]}: ${statusLabel[status].toLowerCase()}`, action: { label: 'Desfazer', onClick: () => saveAppointment(a) } });
   };
 
   return (
@@ -55,8 +58,8 @@ export default function Agenda() {
         actions={
           <>
             <div className="glass flex rounded-full p-1">
-              <button aria-label="Grade" onClick={() => setView('grid')} className={cx('rounded-full p-2 cursor-pointer', view === 'grid' ? 'bg-white/10 text-white' : 'text-slate-400')}><LayoutGrid size={16} /></button>
-              <button aria-label="Lista" onClick={() => setView('list')} className={cx('rounded-full p-2 cursor-pointer', view === 'list' ? 'bg-white/10 text-white' : 'text-slate-400')}><List size={16} /></button>
+              <button aria-label="Ver em grade" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className={cx('grid h-10 w-11 place-items-center rounded-full cursor-pointer', view === 'grid' ? 'bg-white/10 text-white' : 'text-slate-400')}><LayoutGrid size={16} /></button>
+              <button aria-label="Ver em lista" aria-pressed={view === 'list'} onClick={() => setView('list')} className={cx('grid h-10 w-11 place-items-center rounded-full cursor-pointer', view === 'list' ? 'bg-white/10 text-white' : 'text-slate-400')}><List size={16} /></button>
             </div>
             <Button onClick={() => setEditing({})}><Plus size={16} /> Nova sessão</Button>
           </>
@@ -64,9 +67,9 @@ export default function Agenda() {
       />
 
       <div className="mb-4 flex items-center gap-2">
-        <Button variant="soft" size="sm" aria-label="Semana anterior" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft size={16} /></Button>
-        <Button variant="soft" size="sm" onClick={() => setAnchor(startOfWeek(new Date()))}>Hoje</Button>
-        <Button variant="soft" size="sm" aria-label="Próxima semana" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight size={16} /></Button>
+         <Button variant="soft" size="icon" aria-label="Semana anterior" onClick={() => setAnchor(addDays(anchor, -7))}><ChevronLeft size={16} /></Button>
+        <Button variant="soft" onClick={() => setAnchor(startOfWeek(new Date()))}>Hoje</Button>
+         <Button variant="soft" size="icon" aria-label="Próxima semana" onClick={() => setAnchor(addDays(anchor, 7))}><ChevronRight size={16} /></Button>
         <span className="ml-2 font-medium text-white">
           {anchor.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} – {addDays(anchor, days.length - 1).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
         </span>

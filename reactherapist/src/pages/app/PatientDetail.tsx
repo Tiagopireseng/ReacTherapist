@@ -10,6 +10,7 @@ import { useSettings } from '../../lib/settings';
 import type { CaseNote } from '../../lib/types';
 import { PatientForm, statusTones } from './Patients';
 import { AppointmentModal, ReceiveModal, StatusBadge } from './shared';
+import { useFeedback } from '../../components/feedback';
 
 type Tab = 'evolucoes' | 'sessoes' | 'dados';
 
@@ -78,6 +79,7 @@ export default function PatientDetail() {
   const [editing, setEditing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [receivingId, setReceivingId] = useState<string | null>(null);
+  const { toast, confirm } = useFeedback();
 
   const patient = patients.find((p) => p.id === id);
   const sessions = useMemo(() => appointments.filter((a) => a.patientId === id).sort((a, b) => b.start.localeCompare(a.start)), [appointments, id]);
@@ -153,7 +155,7 @@ export default function PatientDetail() {
       <AnimatePresence mode="wait">
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
           {tab === 'evolucoes' && (
-            <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="grid gap-6 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
               <div className="space-y-4">
                 {pNotes.length === 0 && <Card><Empty icon={<FileText />} title="Nenhuma evolução registrada" text="Registre a evolução após cada sessão para manter o prontuário em dia." action={<Button size="sm" onClick={() => setNoteDraft({})}>Escrever primeira evolução</Button>} /></Card>}
                 {pNotes.map((n) => (
@@ -165,8 +167,8 @@ export default function PatientDetail() {
                         {n.tags.map((t) => <Badge key={t} tone="lilac">{t}</Badge>)}
                       </div>
                       <div className="no-print flex gap-1">
-                        <Button size="sm" variant="ghost" aria-label="Editar evolução" onClick={() => setNoteDraft(n)}><Pencil size={14} /></Button>
-                        <Button size="sm" variant="ghost" aria-label="Excluir evolução" onClick={() => confirm('Excluir esta evolução?') && db.remove('notes', n.id)}><Trash2 size={14} /></Button>
+                        <Button size="icon" variant="ghost" aria-label="Editar evolução" onClick={() => setNoteDraft(n)}><Pencil size={16} /></Button>
+                        <Button size="icon" variant="ghost" aria-label="Excluir evolução" onClick={async () => { await db.remove('notes', n.id); toast({ message: 'Evolução excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('notes', n) } }); }}><Trash2 size={16} /></Button>
                       </div>
                     </div>
                     <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -235,10 +237,18 @@ export default function PatientDetail() {
                   </dl>
                   <div className="flex justify-between pt-2">
                     <Button variant="danger" size="sm" onClick={async () => {
-                      if (!confirm(`Excluir ${patient.name} e todas as evoluções? Esta ação não pode ser desfeita.`)) return;
+                      const ok = await confirm({
+                        title: 'Excluir paciente?',
+                        message: <>O cadastro de <b className="text-white">{patient.name}</b> e as {pNotes.length} evoluções do prontuário serão apagados <b className="text-white">definitivamente</b>. Lembre que o CFP exige guardar registros por 5 anos; para encerrar o acompanhamento, prefira marcar como <i>alta</i>.</>,
+                        confirmLabel: 'Excluir definitivamente',
+                        danger: true,
+                        requireText: patient.name,
+                      });
+                      if (!ok) return;
                       for (const n of pNotes) await db.remove('notes', n.id);
                       await db.remove('patients', patient.id);
                       nav('/app/pacientes');
+                      toast({ message: 'Paciente excluído', tone: 'info' });
                     }}><Trash2 size={14} /> Excluir paciente</Button>
                     <Button size="sm" onClick={() => setEditing(true)}><Pencil size={14} /> Editar dados</Button>
                   </div>
@@ -252,7 +262,7 @@ export default function PatientDetail() {
       <p className="mt-8 hidden text-xs print:block">{s.therapistName} — {s.crp} · Documento sigiloso</p>
 
       <Modal wide open={!!noteDraft} onClose={() => setNoteDraft(null)} title={noteDraft?.id ? 'Editar evolução' : 'Nova evolução'}>
-        {noteDraft && <NoteForm key={noteDraft.id ?? noteDraft.appointmentId ?? 'new'} patientId={id} initial={noteDraft} appointmentOptions={apptOptions} onDone={() => setNoteDraft(null)} />}
+        {noteDraft && <NoteForm key={noteDraft.id ?? noteDraft.appointmentId ?? 'new'} patientId={id} initial={noteDraft} appointmentOptions={apptOptions} onDone={() => { toast({ message: noteDraft.id ? 'Evolução atualizada' : 'Evolução registrada no prontuário' }); setNoteDraft(null); }} />}
       </Modal>
       <AppointmentModal open={scheduling} onClose={() => setScheduling(false)} initial={scheduling ? { patientId: patient.id, patientName: patient.name, price: patient.sessionPrice } : null} patients={patients} />
       <ReceiveModal appointment={sessions.find((a) => a.id === receivingId) ?? null} onClose={() => setReceivingId(null)} payments={payments} patients={patients} />

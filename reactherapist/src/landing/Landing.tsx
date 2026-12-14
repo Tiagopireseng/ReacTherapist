@@ -80,7 +80,7 @@ function Chapter({ i, progress }: { i: number; progress: MotionValue<number> }) 
       style={{ opacity, y, filter: blur }}
       className={cx('pointer-events-none absolute inset-x-4 bottom-10 sm:inset-x-auto sm:bottom-auto sm:top-1/2 sm:w-[26rem] sm:-translate-y-1/2', right ? 'sm:right-[6vw]' : 'sm:left-[6vw]')}
     >
-      <div className="glass rounded-[2rem] p-7 sm:p-8">
+      <div className="glass rounded-[2rem] bg-ink-950/55 p-7 sm:p-8">
         <p className="text-xs font-medium uppercase tracking-[0.25em] text-aqua-300">{ch.kicker}</p>
         <h3 className="mt-3 font-display text-5xl text-white sm:text-6xl">{ch.title}</h3>
         <p className="mt-4 leading-relaxed text-slate-300">{ch.text}</p>

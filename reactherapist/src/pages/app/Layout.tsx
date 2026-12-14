@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarDays, ExternalLink, Inbox, LayoutDashboard, LogOut, PartyPopper, Settings, Users, Wallet } from 'lucide-react';
+import { CalendarDays, ExternalLink, Inbox, LayoutDashboard, LogOut, MoreHorizontal, PartyPopper, Settings, Users, Wallet } from 'lucide-react';
+import { useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from '../../components/PublicChrome';
-import { cx } from '../../components/ui';
+import { Modal, cx } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { useCollection } from '../../lib/db';
 
@@ -21,6 +22,10 @@ export default function AppLayout() {
   const loc = useLocation();
   const { items: requests } = useCollection('requests');
   const pending = requests.filter((r) => r.status === 'novo').length;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const mobilePrimary = nav.slice(0, 4);
+  const mobileMore = nav.slice(4);
+  const moreActive = mobileMore.some((n) => loc.pathname.startsWith(n.to));
 
   if (!ready) return <div className="grid min-h-svh place-items-center"><div className="h-10 w-10 animate-spin rounded-full border-2 border-aqua-400 border-t-transparent" /></div>;
   if (!user) return <Navigate to="/entrar" replace />;
@@ -63,19 +68,43 @@ export default function AppLayout() {
       <header className="no-print sticky top-0 z-30 flex items-center justify-between px-4 py-3 lg:hidden">
         <div className="glass flex w-full items-center justify-between rounded-full px-4 py-2">
           <Logo />
-          <button onClick={signOut} aria-label="Sair" className="p-2 text-slate-400"><LogOut size={18} /></button>
+          <button onClick={signOut} aria-label="Sair" className="grid h-11 w-11 place-items-center rounded-full text-slate-400 cursor-pointer"><LogOut size={18} /></button>
         </div>
       </header>
-      <nav className="no-print fixed inset-x-3 bottom-3 z-30 lg:hidden">
-        <div className="glass-strong flex justify-around rounded-full bg-ink-900/60 px-2 py-2">
-          {nav.slice(0, 5).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} aria-label={n.label} className={({ isActive }) => cx('relative rounded-full p-3 transition', isActive ? 'bg-white/10 text-aqua-300' : 'text-slate-400')}>
+      <nav aria-label="Navegação principal" className="no-print fixed inset-x-3 bottom-3 z-30 lg:hidden">
+        <div className="glass-strong flex justify-around rounded-[1.75rem] bg-ink-900/70 px-1 py-1.5">
+          {mobilePrimary.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cx('flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[10px] font-medium transition', isActive ? 'bg-white/10 text-aqua-300' : 'text-slate-400')}>
               <n.icon size={20} />
-              {n.badge && pending > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-ember-400" />}
+              {n.label}
             </NavLink>
           ))}
+          <button
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            className={cx('relative flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[10px] font-medium transition cursor-pointer', moreActive ? 'bg-white/10 text-aqua-300' : 'text-slate-400')}
+          >
+            <MoreHorizontal size={20} />
+            Mais
+            {pending > 0 && <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-ember-400" />}
+          </button>
         </div>
       </nav>
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="Mais opções">
+        <div className="space-y-1">
+          {mobileMore.map((n) => (
+            <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className={({ isActive }) => cx('flex min-h-12 items-center gap-3 rounded-2xl px-4 text-sm transition', isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5')}>
+              <n.icon size={18} />
+              <span className="flex-1">{n.label}</span>
+              {n.badge && pending > 0 && <span className="rounded-full bg-ember-400 px-2 text-xs font-semibold text-ink-950">{pending}</span>}
+            </NavLink>
+          ))}
+          <div className="my-2 border-t border-white/10" />
+          <a href="/" target="_blank" className="flex min-h-12 items-center gap-3 rounded-2xl px-4 text-sm text-slate-300 hover:bg-white/5"><ExternalLink size={18} /> Ver site</a>
+          <button onClick={signOut} className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-sm text-slate-300 hover:bg-white/5 cursor-pointer"><LogOut size={18} /> Sair</button>
+          <p className="truncate px-4 pt-2 text-xs text-slate-500">{user.email}{user.demo && ' · demo'}</p>
+        </div>
+      </Modal>
 
       <main className="px-4 pb-28 pt-4 sm:px-8 lg:pb-12 lg:pt-10">
         <AnimatePresence mode="wait">

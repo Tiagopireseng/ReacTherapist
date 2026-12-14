@@ -1,6 +1,7 @@
 import { Check, Database, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, Field, Input, PageHeader } from '../../components/ui';
+import { useFeedback } from '../../components/feedback';
 import { db, resetLocalData } from '../../lib/db';
 import { isFirebaseEnabled } from '../../lib/firebase';
 import { useSettings } from '../../lib/settings';
@@ -11,6 +12,7 @@ const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export default function Settings() {
   const s = useSettings();
   const [saved, setSaved] = useState(false);
+  const { toast, confirm } = useFeedback();
   const [days, setDays] = useState<number[] | null>(null);
   const workDays = days ?? s.workDays;
 
@@ -32,6 +34,7 @@ export default function Settings() {
           };
           await db.put('settings', next);
           setSaved(true);
+          toast({ message: 'Configurações salvas' });
           setTimeout(() => setSaved(false), 2500);
         }}
       >
@@ -83,7 +86,12 @@ export default function Settings() {
           ) : (
             <>
               <p className="text-sm text-slate-400"><Badge tone="ember">Modo demonstração</Badge> Os dados ficam somente neste navegador. Para uso real com pacientes, configure o Firebase (veja o README).</p>
-              <Button type="button" variant="danger" size="sm" onClick={() => { if (confirm('Apagar todos os dados locais e recarregar os exemplos?')) { resetLocalData(); location.reload(); } }}><RotateCcw size={14} /> Restaurar dados de exemplo</Button>
+              <Button type="button" variant="danger" size="sm" onClick={async () => {
+                if (await confirm({ title: 'Restaurar exemplos?', message: 'Todos os dados deste navegador serão apagados e substituídos pelos exemplos fictícios.', confirmLabel: 'Apagar e restaurar', danger: true })) {
+                  resetLocalData();
+                  location.reload();
+                }
+              }}><RotateCcw size={14} /> Restaurar dados de exemplo</Button>
             </>
           )}
         </Card>

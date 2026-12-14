@@ -1,6 +1,7 @@
 import { CalendarDays, Eye, EyeOff, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Textarea } from '../../components/ui';
+import { useFeedback } from '../../components/feedback';
 import { db, uid, useCollection } from '../../lib/db';
 import { fmtDateTime, money } from '../../lib/format';
 import type { ClinicEvent } from '../../lib/types';
@@ -9,6 +10,7 @@ export default function Events() {
   const { items: events } = useCollection('events');
   const { items: requests } = useCollection('requests');
   const [editing, setEditing] = useState<Partial<ClinicEvent> | null>(null);
+  const { toast } = useFeedback();
   const sorted = [...events].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
@@ -34,8 +36,8 @@ export default function Events() {
                 <div className="mt-3 h-1.5 rounded-full bg-white/5"><div className="h-1.5 rounded-full bg-gradient-to-r from-aqua-400 to-lilac-400" style={{ width: `${Math.min(100, (signups / Math.max(1, e.spots)) * 100)}%` }} /></div>
                 <div className="mt-4 flex gap-2">
                   <Button size="sm" variant="soft" onClick={() => setEditing(e)}><Pencil size={14} /> Editar</Button>
-                  <Button size="sm" variant="soft" onClick={() => db.put('events', { ...e, published: !e.published })}>{e.published ? <><EyeOff size={14} /> Despublicar</> : <><Eye size={14} /> Publicar</>}</Button>
-                  <Button size="sm" variant="ghost" aria-label="Excluir evento" onClick={() => confirm('Excluir evento?') && db.remove('events', e.id)}><Trash2 size={14} /></Button>
+                  <Button size="sm" variant="soft" onClick={async () => { await db.put('events', { ...e, published: !e.published }); toast({ message: e.published ? 'Evento retirado do site' : 'Evento publicado no site' }); }}>{e.published ? <><EyeOff size={14} /> Despublicar</> : <><Eye size={14} /> Publicar</>}</Button>
+                  <Button size="icon" variant="ghost" aria-label="Excluir evento" onClick={async () => { await db.remove('events', e.id); toast({ message: 'Evento excluído', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('events', e) } }); }}><Trash2 size={16} /></Button>
                 </div>
               </Card>
             );
@@ -60,6 +62,7 @@ export default function Events() {
                 published: f.get('published') === 'on',
               });
               setEditing(null);
+              toast({ message: editing.id ? 'Evento atualizado' : 'Evento criado' });
             }}
           >
             <Field label="Título"><Input name="title" required defaultValue={editing.title} /></Field>

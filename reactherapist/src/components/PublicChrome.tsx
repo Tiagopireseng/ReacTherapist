@@ -66,7 +66,7 @@ export function PublicNav() {
             Agendar consulta
           </Link>
         </div>
-        <button className="rounded-full p-2 text-white md:hidden" onClick={() => setOpen(true)} aria-label="Abrir menu">
+        <button className="grid h-11 w-11 place-items-center rounded-full text-white md:hidden" onClick={() => setOpen(true)} aria-label="Abrir menu">
           <Menu />
         </button>
       </nav>
@@ -81,7 +81,7 @@ export function PublicNav() {
           >
             <div className="flex items-center justify-between p-6">
               <Logo />
-              <button onClick={() => setOpen(false)} aria-label="Fechar menu" className="p-2 text-white">
+              <button onClick={() => setOpen(false)} aria-label="Fechar menu" className="grid h-11 w-11 place-items-center text-white">
                 <X />
               </button>
             </div>

@@ -6,12 +6,14 @@ import { Badge, Button, Card, Empty, Field, Input, Modal, PageHeader, Select, Te
 import { db, uid, useCollection } from '../../lib/db';
 import { fmtDate, initials, localDateTime } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
+import { useFeedback } from '../../components/feedback';
 import type { Patient, PatientStatus } from '../../lib/types';
 
 export const statusTones: Record<PatientStatus, 'aqua' | 'ember' | 'slate'> = { ativo: 'aqua', pausado: 'ember', alta: 'slate' };
 
 export function PatientForm({ initial, onDone }: { initial?: Patient; onDone: (p: Patient) => void }) {
   const s = useSettings();
+  const { toast } = useFeedback();
   return (
     <form
       className="space-y-4"
@@ -33,6 +35,7 @@ export function PatientForm({ initial, onDone }: { initial?: Patient; onDone: (p
           createdAt: initial?.createdAt ?? new Date().toISOString(),
         };
         await db.put('patients', p);
+        toast({ message: initial ? 'Dados atualizados' : `${p.name} cadastrado(a)` });
         onDone(p);
       }}
     >
@@ -78,7 +81,7 @@ export default function Patients() {
         </div>
         <div className="glass flex rounded-full p-1">
           {(['ativo', 'pausado', 'alta', 'todos'] as const).map((f) => (
-            <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-4 py-1.5 text-sm capitalize transition cursor-pointer', filter === f ? 'bg-white/10 text-white' : 'text-slate-400')}>{f}</button>
+            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={cx('min-h-10 rounded-full px-4 py-1.5 text-sm capitalize transition cursor-pointer', filter === f ? 'bg-white/10 text-white' : 'text-slate-400')}>{f}</button>
           ))}
         </div>
       </div>

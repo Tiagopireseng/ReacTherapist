@@ -1,10 +1,11 @@
 import { Check, Link2, MessageCircle, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { PixCharge } from '../../components/PixCharge';
+import { useFeedback } from '../../components/feedback';
 import { Badge, Button, Field, Input, Modal, Select, Textarea } from '../../components/ui';
 import { uid } from '../../lib/db';
 import { fmtDateTime, localDateTime, money, waLink } from '../../lib/format';
-import { deleteAppointment, paymentLink, registerPayment, saveAppointment, saveRecurring, undoPayment } from '../../lib/ops';
+import { deleteAppointment, paymentLink, registerPayment, restorePayments, saveAppointment, saveRecurring, undoPayment } from '../../lib/ops';
 import { useSettings } from '../../lib/settings';
 import type { Appointment, AppointmentStatus, Patient, Payment, PaymentMethod } from '../../lib/types';
 
@@ -44,6 +45,7 @@ export function AppointmentModal({
   patients: Patient[];
 }) {
   const s = useSettings();
+  const { toast } = useFeedback();
   const editing = Boolean(initial?.id);
   const [busy, setBusy] = useState(false);
   if (!open || !initial) return <Modal open={false} onClose={onClose} title="">{null}</Modal>;
@@ -77,6 +79,7 @@ export function AppointmentModal({
           else await saveAppointment(a);
           setBusy(false);
           onClose();
+          toast({ message: editing ? 'Sessão atualizada' : weeks > 1 ? `${weeks} sessões agendadas para ${a.patientName}` : `Sessão agendada para ${fmtDateTime(a.start)}` });
         }}
       >
         <Field label="Paciente">
@@ -111,7 +114,12 @@ export function AppointmentModal({
         <Field label="Observação (não clínica)"><Textarea name="note" rows={2} defaultValue={initial.note} /></Field>
         <div className="flex flex-wrap justify-between gap-2 pt-2">
           {editing ? (
-            <Button type="button" variant="danger" onClick={async () => { if (confirm('Excluir esta sessão?')) { await deleteAppointment(initial.id!); onClose(); } }}><Trash2 size={16} /> Excluir</Button>
+            <Button type="button" variant="danger" onClick={async () => {
+              const removed = initial as Appointment;
+              await deleteAppointment(removed.id);
+              onClose();
+              toast({ message: 'Sessão excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => saveAppointment(removed) } });
+            }}><Trash2 size={16} /> Excluir</Button>
           ) : <span />}
           <Button disabled={busy}>{editing ? 'Salvar' : 'Agendar'}</Button>
         </div>
@@ -129,6 +137,7 @@ const methods: { v: PaymentMethod; l: string }[] = [
 
 export function ReceiveModal({ appointment, onClose, payments, patients }: { appointment: Appointment | null; onClose: () => void; payments: Payment[]; patients: Patient[] }) {
   const [method, setMethod] = useState<PaymentMethod>('pix');
+  const { toast } = useFeedback();
   const [copied, setCopied] = useState(false);
   const a = appointment;
   const patient = patients.find((p) => p.id === a?.patientId);
@@ -146,7 +155,11 @@ export function ReceiveModal({ appointment, onClose, payments, patients }: { app
           {a.paid ? (
             <div className="space-y-3">
               <p className="text-sm text-slate-300">Esta sessão já está marcada como paga.</p>
-              <Button variant="danger" onClick={async () => { await undoPayment(a, payments); onClose(); }}>Desfazer pagamento</Button>
+              <Button variant="danger" onClick={async () => {
+                const removed = await undoPayment(a, payments);
+                onClose();
+                toast({ message: 'Sessão marcada como não paga', tone: 'info', action: { label: 'Desfazer', onClick: () => restorePayments(a, removed) } });
+              }}>Desfazer pagamento</Button>
             </div>
           ) : (
             <>
@@ -168,7 +181,11 @@ export function ReceiveModal({ appointment, onClose, payments, patients }: { app
                     <button key={m.v} onClick={() => setMethod(m.v)} className={`rounded-full border px-3.5 py-1.5 text-sm transition cursor-pointer ${method === m.v ? 'border-aqua-400/60 bg-aqua-500/15 text-white' : 'border-white/10 text-slate-400'}`}>{m.l}</button>
                   ))}
                 </div>
-                <Button className="w-full" onClick={async () => { await registerPayment(a, method); onClose(); }}><Check size={16} /> Marcar como pago</Button>
+                <Button className="w-full" onClick={async () => {
+                  const p = await registerPayment(a, method);
+                  onClose();
+                  toast({ message: `${money(a.price)} de ${a.patientName.split(' ')[0]} registrado`, action: { label: 'Desfazer', onClick: () => undoPayment({ ...a, paid: true }, [p]).then(() => undefined) } });
+                }}><Check size={16} /> Marcar como pago</Button>
               </div>
             </>
           )}

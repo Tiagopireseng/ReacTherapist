@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -18,13 +18,14 @@ export function Button({
   size = 'md',
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg' | 'icon' }) {
   return (
     <button
       {...props}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-full transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer',
-        size === 'sm' && 'px-3 py-1.5 text-sm',
+        size === 'sm' && 'min-h-11 px-3.5 py-2 text-sm sm:min-h-9 sm:py-1.5',
+        size === 'icon' && 'h-11 w-11 shrink-0',
         size === 'md' && 'px-5 py-2.5 text-sm',
         size === 'lg' && 'px-7 py-3.5 text-base',
         variants[variant],
@@ -62,13 +63,48 @@ export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => (
   <select {...p} className={cx(fieldBase, 'appearance-none [&>option]:bg-ink-900', p.className)} />
 );
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const previous = document.activeElement as HTMLElement | null;
+    // Focus the first field (or the panel) once the enter animation has mounted it.
+    const t = setTimeout(() => {
+      const el = panel.current;
+      if (!el || el.contains(document.activeElement)) return;
+      const first = el.querySelector<HTMLElement>('[autofocus], input, select, textarea') ?? el;
+      first.focus();
+    }, 30);
+    const onKey = (e: KeyboardEvent) => {
+      // With stacked dialogs (e.g. a confirm over a form), only the focused one reacts.
+      if (!panel.current || !panel.current.contains(document.activeElement)) return;
+      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key !== 'Tab') return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [open]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -80,10 +116,12 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
         >
           <div className="absolute inset-0 bg-ink-950/70 backdrop-blur-sm" onClick={onClose} />
           <motion.div
+            ref={panel}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={cx('glass-strong relative w-full max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 bg-ink-900/80', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
+            className={cx('glass-strong modal-panel relative w-full max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-6 bg-ink-900/80 outline-none', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}
             initial={{ y: 40, scale: 0.97, opacity: 0 }}
             animate={{ y: 0, scale: 1, opacity: 1 }}
             exit={{ y: 30, scale: 0.98, opacity: 0 }}
@@ -91,7 +129,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
           >
             <div className="mb-5 flex items-center justify-between gap-4">
               <h2 className="font-display text-3xl text-white">{title}</h2>
-              <button onClick={onClose} aria-label="Fechar" className="rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer">
+              <button onClick={onClose} aria-label="Fechar" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer">
                 <X size={18} />
               </button>
             </div>

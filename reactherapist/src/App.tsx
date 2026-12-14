@@ -1,4 +1,6 @@
+import { MotionConfig } from 'framer-motion';
 import { lazy, Suspense } from 'react';
+import { FeedbackProvider } from './components/feedback';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './lib/auth';
 import Landing from './landing/Landing';
@@ -26,7 +28,9 @@ function Loading() {
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <AuthProvider>
+      <FeedbackProvider>
       <BrowserRouter>
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -48,6 +52,8 @@ export default function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
+      </FeedbackProvider>
     </AuthProvider>
+    </MotionConfig>
   );
 }

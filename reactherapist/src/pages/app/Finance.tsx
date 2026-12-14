@@ -6,6 +6,7 @@ import { db, uid, useCollection } from '../../lib/db';
 import { cap, download, fmtDate, fmtDateTime, monthKey, monthLabel, money, toCsv, ymd } from '../../lib/format';
 import type { Appointment, ExpenseCategory, PaymentMethod } from '../../lib/types';
 import { ReceiveModal } from './shared';
+import { useFeedback } from '../../components/feedback';
 
 const INCOME = '#0fb3a3';
 const EXPENSE = '#e8705a';
@@ -36,6 +37,19 @@ export default function Finance() {
   const [adding, setAdding] = useState<'despesa' | 'receita' | null>(null);
   const [receiving, setReceiving] = useState<Appointment | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const { toast } = useFeedback();
+
+  const removeTransaction = async (kind: 'in' | 'out', id: string) => {
+    if (kind === 'in') {
+      const original = payments.find((p) => p.id === id);
+      await db.remove('payments', id);
+      if (original) toast({ message: 'Receita excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('payments', original) } });
+    } else {
+      const original = expenses.find((e) => e.id === id);
+      await db.remove('expenses', id);
+      if (original) toast({ message: 'Despesa excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('expenses', original) } });
+    }
+  };
 
   const mPayments = payments.filter((p) => monthKey(p.date) === month);
   const mExpenses = expenses.filter((e) => monthKey(e.date) === month);
@@ -85,9 +99,9 @@ export default function Finance() {
         }
       />
       <div className="mb-5 flex items-center gap-2">
-        <Button variant="soft" size="sm" aria-label="Mês anterior" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={16} /></Button>
+        <Button variant="soft" size="icon" aria-label="Mês anterior" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={16} /></Button>
         <span className="min-w-36 text-center font-medium text-white">{cap(new Date(`${month}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</span>
-        <Button variant="soft" size="sm" aria-label="Próximo mês" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={16} /></Button>
+        <Button variant="soft" size="icon" aria-label="Próximo mês" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={16} /></Button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -97,7 +111,7 @@ export default function Finance() {
         <Stat label="Previsto no mês" value={money(expected)} hint="Sessões agendadas ainda não pagas" icon={<CircleDollarSign size={18} />} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <Card className="xl:col-span-2">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -145,7 +159,7 @@ export default function Finance() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid gap-6 xl:grid-cols-3 [&>*]:min-w-0">
         <Card className="xl:col-span-2 p-0">
           <h2 className="px-5 pt-5 text-lg font-semibold text-white">Lançamentos do mês</h2>
           {transactions.length === 0 ? <Empty icon={<Receipt />} title="Nenhum lançamento" /> : (
@@ -157,7 +171,7 @@ export default function Finance() {
                   </span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm text-white">{t.description}</span><span className="text-xs text-slate-500">{fmtDate(t.date)} · {t.detail}</span></span>
                   <span className={cx('text-sm font-medium', t.kind === 'in' ? 'text-aqua-300' : 'text-ember-300')}>{t.kind === 'in' ? '+' : '−'} {money(t.amount)}</span>
-                  <button aria-label="Excluir lançamento" className="rounded-lg p-1.5 text-slate-600 opacity-0 transition hover:text-ember-300 group-hover:opacity-100 cursor-pointer" onClick={() => confirm('Excluir lançamento?') && db.remove(t.kind === 'in' ? 'payments' : 'expenses', t.id)}><Trash2 size={14} /></button>
+                  <button aria-label={`Excluir ${t.description}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-white/5 hover:text-ember-300 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0 cursor-pointer" onClick={() => removeTransaction(t.kind, t.id)}><Trash2 size={16} /></button>
                 </div>
               ))}
             </div>
@@ -188,6 +202,7 @@ export default function Finance() {
             if (adding === 'despesa') await db.put('expenses', { ...base, category: f.get('category') as ExpenseCategory });
             else await db.put('payments', { ...base, method: f.get('method') as PaymentMethod, patientId: String(f.get('patientId') || '') || undefined });
             setAdding(null);
+            toast({ message: `${adding === 'despesa' ? 'Despesa' : 'Receita'} de ${money(base.amount)} lançada` });
           }}
         >
           <Field label="Descrição"><Input name="description" required placeholder={adding === 'despesa' ? 'Ex.: Aluguel da sala' : 'Ex.: Pacote de sessões'} /></Field>

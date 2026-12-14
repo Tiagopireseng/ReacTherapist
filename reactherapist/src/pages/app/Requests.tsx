@@ -2,9 +2,10 @@ import { motion } from 'framer-motion';
 import { Check, Inbox, MessageCircle, PartyPopper, X } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Button, Card, Empty, PageHeader, cx } from '../../components/ui';
+import { useFeedback } from '../../components/feedback';
 import { db, uid, useCollection } from '../../lib/db';
 import { fmtDateTime, onlyDigits, waLink } from '../../lib/format';
-import { saveAppointment } from '../../lib/ops';
+import { deleteAppointment, saveAppointment } from '../../lib/ops';
 import { useSettings } from '../../lib/settings';
 import type { BookingRequest } from '../../lib/types';
 
@@ -15,19 +16,41 @@ export default function Requests() {
   const { items: events } = useCollection('events');
   const { items: busy } = useCollection('busy');
   const [show, setShow] = useState<'novo' | 'todos'>('novo');
+  const { toast, confirm } = useFeedback();
   const list = requests.filter((r) => show === 'todos' || r.status === 'novo').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const accept = async (r: BookingRequest) => {
     if (r.kind === 'consulta' && r.start) {
-      if (busy.some((b) => b.start === r.start) && !confirm('Já existe uma sessão neste horário. Agendar mesmo assim?')) return;
+      if (
+        busy.some((b) => b.start === r.start) &&
+        !(await confirm({ title: 'Horário ocupado', message: `Já existe uma sessão em ${fmtDateTime(r.start)}. Agendar ${r.name} mesmo assim?`, confirmLabel: 'Agendar mesmo assim' }))
+      )
+        return;
       let patient = patients.find((p) => p.phone && onlyDigits(p.phone) === onlyDigits(r.phone));
+      const isNew = !patient;
       if (!patient) {
         patient = { id: uid(), name: r.name, phone: r.phone, email: r.email, sessionPrice: s.sessionPrice, status: 'ativo', mainComplaint: r.message, createdAt: new Date().toISOString() };
         await db.put('patients', patient);
       }
-      await saveAppointment({ id: uid(), patientId: patient.id, patientName: patient.name, start: r.start, durationMin: s.sessionDuration, modality: r.modality ?? 'presencial', status: 'confirmado', price: patient.sessionPrice, paid: false });
+      const apptId = uid();
+      await saveAppointment({ id: apptId, patientId: patient.id, patientName: patient.name, start: r.start, durationMin: s.sessionDuration, modality: r.modality ?? 'presencial', status: 'confirmado', price: patient.sessionPrice, paid: false });
+      await db.put('requests', { ...r, status: 'aceito' });
+      const pid = patient.id;
+      toast({
+        message: `${r.name.split(' ')[0]} agendado(a) para ${fmtDateTime(r.start)}${isNew ? ' e cadastrado(a)' : ''}`,
+        action: {
+          label: 'Desfazer',
+          onClick: async () => {
+            await deleteAppointment(apptId);
+            if (isNew) await db.remove('patients', pid);
+            await db.put('requests', r);
+          },
+        },
+      });
+      return;
     }
     await db.put('requests', { ...r, status: 'aceito' });
+    toast({ message: `Inscrição de ${r.name.split(' ')[0]} confirmada`, action: { label: 'Desfazer', onClick: () => db.put('requests', r) } });
   };
 
   return (
@@ -70,7 +93,7 @@ export default function Requests() {
                     {r.status === 'novo' ? (
                       <>
                         <Button size="sm" onClick={() => accept(r)}><Check size={15} /> {r.kind === 'consulta' ? 'Aceitar e agendar' : 'Confirmar'}</Button>
-                        <Button size="sm" variant="ghost" onClick={() => db.put('requests', { ...r, status: 'recusado' })}><X size={15} /> Recusar</Button>
+                        <Button size="sm" variant="ghost" onClick={async () => { await db.put('requests', { ...r, status: 'recusado' }); toast({ message: 'Solicitação recusada', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('requests', r) } }); }}><X size={15} /> Recusar</Button>
                       </>
                     ) : <Badge tone={r.status === 'aceito' ? 'aqua' : 'slate'}>{r.status}</Badge>}
                     <a className="ml-auto" href={waLink(r.phone, msg)} target="_blank" rel="noreferrer"><Button size="sm" variant="soft"><MessageCircle size={15} /> WhatsApp</Button></a>
