@@ -33,7 +33,7 @@ export function PixCharge({ amount, description, txid }: { amount: number; descr
     <div className="space-y-4 text-center">
       <p className="text-4xl font-semibold text-white">{money(amount)}</p>
       <p className="text-sm text-slate-400">{description}</p>
-      <div className="mx-auto w-fit rounded-3xl bg-white p-3 shadow-[0_0_60px_-10px_rgb(63_217_198/0.5)]">
+      <div className="mx-auto w-fit rounded-3xl bg-[#ffffff] p-3 shadow-[0_0_60px_-10px_rgb(63_217_198/0.5)]">
         {qr ? <img src={qr} alt="QR Code Pix" className="h-56 w-56" /> : <div className="h-56 w-56 animate-pulse rounded-2xl bg-slate-200" />}
       </div>
       <p className="text-xs text-slate-500">Abra o app do seu banco, escolha Pix → Ler QR Code, ou copie o código abaixo.</p>

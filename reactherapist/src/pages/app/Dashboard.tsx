@@ -67,7 +67,7 @@ export default function Dashboard() {
                   <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/5 p-3">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-white">{a.patientName}</p>
-                      <p className="flex items-center gap-1 text-xs capitalize text-slate-400">{a.modality === 'online' ? <Laptop size={12} /> : <MapPin size={12} />} {a.modality} · {a.durationMin} min</p>
+                      <p className="flex items-center gap-1 text-xs text-slate-400">{a.modality === 'online' ? <Laptop size={12} /> : <MapPin size={12} />} <span className="capitalize">{a.modality}</span> · {a.durationMin} min</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge a={a} />

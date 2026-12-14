@@ -8,9 +8,11 @@ import { db, uid, useCollection } from '../../lib/db';
 import { fmtDate, fmtDateTime, initials, money, ymd } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
 import type { CaseNote } from '../../lib/types';
+import { NotesTimeline } from './NotesTimeline';
 import { PatientForm, statusTones } from './Patients';
 import { AppointmentModal, ReceiveModal, StatusBadge } from './shared';
 import { useFeedback } from '../../components/feedback';
+import { chartTheme, useTheme } from '../../lib/theme';
 
 type Tab = 'evolucoes' | 'sessoes' | 'dados';
 
@@ -79,7 +81,19 @@ export default function PatientDetail() {
   const [editing, setEditing] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [receivingId, setReceivingId] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  // Expand every note, open the print dialog, then restore the compact view.
+  useEffect(() => {
+    if (!printing) return;
+    const t = setTimeout(() => {
+      window.print();
+      setPrinting(false);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [printing]);
   const { toast, confirm } = useFeedback();
+  const [theme] = useTheme();
+  const ct = chartTheme(theme);
 
   const patient = patients.find((p) => p.id === id);
   const sessions = useMemo(() => appointments.filter((a) => a.patientId === id).sort((a, b) => b.start.localeCompare(a.start)), [appointments, id]);
@@ -113,11 +127,11 @@ export default function PatientDetail() {
       <Link to="/app/pacientes" className="no-print mb-4 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16} /> Pacientes</Link>
 
       <Card className="mb-6 p-6">
-        <div className="flex flex-wrap items-center gap-5">
-          <span className="grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-aqua-400/40 to-lilac-400/40 text-xl font-semibold text-white ring-1 ring-white/15">{initials(patient.name)}</span>
+        <div className="flex flex-wrap items-start gap-4 sm:items-center sm:gap-5">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl sm:h-16 sm:w-16 sm:rounded-3xl bg-gradient-to-br from-aqua-400/40 to-lilac-400/40 text-xl font-semibold text-white ring-1 ring-white/15">{initials(patient.name)}</span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-4xl text-white">{patient.name}</h1>
+              <h1 className="font-display text-3xl text-white sm:text-4xl">{patient.name}</h1>
               <Badge tone={statusTones[patient.status]}>{patient.status}</Badge>
             </div>
             <p className="mt-1 text-sm text-slate-400">
@@ -126,7 +140,7 @@ export default function PatientDetail() {
           </div>
           <div className="no-print flex flex-wrap gap-2">
             <Button variant="soft" size="sm" onClick={() => setScheduling(true)}><CalendarPlus size={15} /> Agendar</Button>
-            <Button variant="soft" size="sm" onClick={() => window.print()}><Printer size={15} /> Imprimir prontuário</Button>
+            <Button variant="soft" size="sm" onClick={() => { setTab('evolucoes'); setPrinting(true); }}><Printer size={15} /> Imprimir prontuário</Button>
             <Button size="sm" onClick={() => setNoteDraft({})}><Plus size={15} /> Evolução</Button>
           </div>
         </div>
@@ -158,29 +172,18 @@ export default function PatientDetail() {
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem] [&>*]:min-w-0">
               <div className="space-y-4">
                 {pNotes.length === 0 && <Card><Empty icon={<FileText />} title="Nenhuma evolução registrada" text="Registre a evolução após cada sessão para manter o prontuário em dia." action={<Button size="sm" onClick={() => setNoteDraft({})}>Escrever primeira evolução</Button>} /></Card>}
-                {pNotes.map((n) => (
-                  <Card key={n.id} className="break-inside-avoid">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-white">{fmtDate(n.date, { weekday: 'short', day: '2-digit', month: 'long', year: 'numeric' })}</span>
-                        {n.mood && <Badge tone="aqua">Bem-estar {n.mood}/10</Badge>}
-                        {n.tags.map((t) => <Badge key={t} tone="lilac">{t}</Badge>)}
-                      </div>
-                      <div className="no-print flex gap-1">
-                        <Button size="icon" variant="ghost" aria-label="Editar evolução" onClick={() => setNoteDraft(n)}><Pencil size={16} /></Button>
-                        <Button size="icon" variant="ghost" aria-label="Excluir evolução" onClick={async () => { await db.remove('notes', n.id); toast({ message: 'Evolução excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('notes', n) } }); }}><Trash2 size={16} /></Button>
-                      </div>
-                    </div>
-                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                      {([['Demanda', n.demand], ['Procedimentos', n.procedures], ['Evolução', n.evolution], ['Plano', n.plan]] as const).filter(([, v]) => v).map(([k, v]) => (
-                        <div key={k} className={k === 'Evolução' ? 'sm:col-span-2' : ''}>
-                          <dt className="text-xs uppercase tracking-wider text-slate-500">{k}</dt>
-                          <dd className="mt-1 whitespace-pre-wrap leading-relaxed text-slate-200">{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </Card>
-                ))}
+                {pNotes.length > 0 && (
+                  <NotesTimeline
+                    key={pNotes[0]?.id}
+                    notes={pNotes}
+                    printing={printing}
+                    onEdit={(n) => setNoteDraft(n)}
+                    onDelete={async (n) => {
+                      await db.remove('notes', n.id);
+                      toast({ message: 'Evolução excluída', tone: 'info', action: { label: 'Desfazer', onClick: () => db.put('notes', n) } });
+                    }}
+                  />
+                )}
               </div>
               <div className="no-print space-y-4">
                 <Card>
@@ -190,11 +193,11 @@ export default function PatientDetail() {
                     <div className="h-48">
                       <ResponsiveContainer>
                         <LineChart data={moodData} margin={{ top: 8, right: 8, bottom: 0, left: -28 }}>
-                          <CartesianGrid stroke="rgb(255 255 255 / 0.06)" vertical={false} />
-                          <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={16} />
-                          <YAxis domain={[0, 10]} ticks={[0, 5, 10]} tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
-                          <Tooltip cursor={{ stroke: 'rgb(255 255 255 / 0.25)' }} contentStyle={{ background: '#151b33', border: '1px solid rgb(255 255 255 / 0.12)', borderRadius: 12, color: '#e2e8f0' }} formatter={(v) => [`${v}/10`, 'Bem-estar']} />
-                          <Line type="monotone" dataKey="mood" stroke="#0fb3a3" strokeWidth={2} dot={{ r: 4, fill: '#0fb3a3', stroke: '#0d1224', strokeWidth: 2 }} activeDot={{ r: 6 }} />
+                          <CartesianGrid stroke={ct.grid} vertical={false} />
+                          <XAxis dataKey="date" tick={{ fill: ct.tick, fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={16} />
+                          <YAxis domain={[0, 10]} ticks={[0, 5, 10]} tick={{ fill: ct.tick, fontSize: 11 }} axisLine={false} tickLine={false} />
+                          <Tooltip cursor={{ stroke: ct.grid }} contentStyle={ct.tooltip} formatter={(v) => [`${v}/10`, 'Bem-estar']} />
+                          <Line type="monotone" dataKey="mood" stroke={ct.income} strokeWidth={2} dot={{ r: 4, fill: ct.income, stroke: ct.dotRing, strokeWidth: 2 }} activeDot={{ r: 6 }} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>

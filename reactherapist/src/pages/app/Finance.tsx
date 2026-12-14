@@ -7,9 +7,8 @@ import { cap, download, fmtDate, fmtDateTime, monthKey, monthLabel, money, toCsv
 import type { Appointment, ExpenseCategory, PaymentMethod } from '../../lib/types';
 import { ReceiveModal } from './shared';
 import { useFeedback } from '../../components/feedback';
+import { chartTheme, useTheme } from '../../lib/theme';
 
-const INCOME = '#0fb3a3';
-const EXPENSE = '#e8705a';
 
 const categories: Record<ExpenseCategory, string> = {
   aluguel: 'Aluguel / sala',
@@ -38,6 +37,10 @@ export default function Finance() {
   const [receiving, setReceiving] = useState<Appointment | null>(null);
   const [showTable, setShowTable] = useState(false);
   const { toast } = useFeedback();
+  const [theme] = useTheme();
+  const ct = chartTheme(theme);
+  const INCOME = ct.income;
+  const EXPENSE = ct.expense;
 
   const removeTransaction = async (kind: 'in' | 'out', id: string) => {
     if (kind === 'in') {
@@ -132,10 +135,10 @@ export default function Finance() {
             <div className="h-64">
               <ResponsiveContainer>
                 <BarChart data={series} barGap={2} barCategoryGap="28%" margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                  <CartesianGrid stroke="rgb(255 255 255 / 0.06)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : String(v))} />
-                  <Tooltip cursor={{ fill: 'rgb(255 255 255 / 0.04)' }} contentStyle={{ background: '#151b33', border: '1px solid rgb(255 255 255 / 0.12)', borderRadius: 12, color: '#e2e8f0' }} formatter={(v, n) => [money(Number(v)), n]} />
+                  <CartesianGrid stroke={ct.grid} vertical={false} />
+                  <XAxis dataKey="label" tick={{ fill: ct.tick, fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: ct.tick, fontSize: 11 }} axisLine={false} tickLine={false} width={56} tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.0', '')}k` : String(v))} />
+                  <Tooltip cursor={{ fill: ct.cursor }} contentStyle={ct.tooltip} formatter={(v, n) => [money(Number(v)), n]} />
                   <Bar dataKey="Receitas" fill={INCOME} radius={[4, 4, 0, 0]} maxBarSize={28} />
                   <Bar dataKey="Despesas" fill={EXPENSE} radius={[4, 4, 0, 0]} maxBarSize={28} />
                 </BarChart>
